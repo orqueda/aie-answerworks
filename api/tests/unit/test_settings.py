@@ -12,6 +12,7 @@ from app.core import config, settings
 from app.core.settings import (
     ChunkingConfig,
     CorporaConfig,
+    CorsConfig,
     MonitoringConfig,
     Pricing,
     ProvidersConfig,
@@ -152,6 +153,16 @@ class TestOtherValidation(unittest.TestCase):
         ChunkingConfig(method="fixed", size=10, overlap=9)
         with self.assertRaisesRegex(ValidationError, "overlap"):
             ChunkingConfig(method="fixed", size=10, overlap=10)
+
+    def test_cors_origins_must_be_plain_origins(self):
+        ok = CorsConfig.model_validate(
+            {"allow_origins": ["http://localhost:8501", "https://a.test"]}
+        )
+        self.assertEqual(len(ok.allow_origins), 2)
+        self.assertEqual(CorsConfig().allow_origins, [])
+        for origin in ("*", "localhost:8501", "ftp://a.test", "http://a.test/", "http://a.test/x"):
+            with self.subTest(origin=origin), self.assertRaises(ValidationError):
+                CorsConfig.model_validate({"allow_origins": [origin]})
 
     def test_corpus_names_must_be_unique(self):
         corpus = {"name": "a", "source": {"type": "filesystem", "path": "./a"}}

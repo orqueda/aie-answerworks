@@ -150,7 +150,24 @@ class AppInfo(_Strict):
 
 
 class CorsConfig(_Strict):
+    # Browser origins allowed to call the API, as scheme://host[:port]. Empty means no CORS headers.
     allow_origins: list[str] = []
+
+    @field_validator("allow_origins")
+    @classmethod
+    def origins_must_be_plain(cls, origins: list[str]) -> list[str]:
+        for origin in origins:
+            parts = urlsplit(origin)
+            if (
+                parts.scheme not in ("http", "https")
+                or not parts.netloc
+                or origin != (f"{parts.scheme}://{parts.netloc}")
+            ):
+                raise ValueError(
+                    f"cors origin {origin!r} must look like http://host or https://host:port "
+                    "(no path, no trailing slash, no wildcard)"
+                )
+        return origins
 
 
 class AuthConfig(_Strict):
@@ -324,10 +341,16 @@ def load_monitoring() -> MonitoringConfig:
     return MonitoringConfig.model_validate({**data, "tracing": tracing})
 
 
+def load_app_config() -> AppConfig:
+    """config/app.yaml alone, for code that runs before the full settings are needed."""
+    load_env()
+    return AppConfig.model_validate(load_yaml("app.yaml"))
+
+
 def load_settings() -> Settings:
     load_env()
     return Settings(
-        app=AppConfig.model_validate(load_yaml("app.yaml")),
+        app=load_app_config(),
         providers=ProvidersConfig.model_validate(load_yaml("providers.yaml")),
         rag=RagConfig.model_validate(load_yaml("rag.yaml")),
         corpora=CorporaConfig.model_validate(load_yaml("corpora.yaml")),

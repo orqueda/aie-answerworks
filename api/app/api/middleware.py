@@ -3,7 +3,9 @@
 import re
 import uuid
 
+from fastapi import FastAPI
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core import tracing
@@ -14,6 +16,23 @@ _SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 def new_request_id() -> str:
     return uuid.uuid4().hex
+
+
+def add_cors(app: FastAPI, origins: list[str]) -> None:
+    """Let browsers from `origins` call the API. With no origins nothing is added.
+
+    Authentication is a bearer token in a header, never a cookie, so credentials stay off and a
+    page on another origin cannot ride on a user's session.
+    """
+    if not origins:
+        return
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", REQUEST_ID_HEADER],
+        expose_headers=[REQUEST_ID_HEADER],
+    )
 
 
 class RequestContextMiddleware:

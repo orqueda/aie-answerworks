@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 
 from app.api import health, metrics
 from app.api.errors import register_exception_handlers
-from app.api.middleware import RequestContextMiddleware
+from app.api.middleware import RequestContextMiddleware, add_cors
 from app.api.v1 import (
     admin_status,
     admin_users,
@@ -20,7 +20,7 @@ from app.api.v1 import (
     rag,
 )
 from app.core.config import load_env
-from app.core.settings import load_monitoring
+from app.core.settings import load_app_config, load_monitoring
 from app.core.telemetry import telemetry
 from app.core.tracing import configure_logging, init_tracing
 
@@ -34,6 +34,7 @@ init_tracing(_monitoring.service_names.api, _monitoring.tracing)
 # are off, so what is exported is decided by config/monitoring.yaml and the exporter's filter.
 app = FastAPI(title="AnswerWorks API", telemetry={"logs": False, "auto_configure": False})
 app.add_middleware(RequestContextMiddleware)
+add_cors(app, load_app_config().cors.allow_origins)  # added last, so it answers preflights first
 register_exception_handlers(app)
 app.include_router(health.router)
 app.include_router(metrics.router)

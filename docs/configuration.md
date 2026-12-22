@@ -59,4 +59,5 @@ corpora:
 - **Add a model:** add an entry under its provider in `providers.yaml`.
 - **Use another default:** set `default_provider` and the provider's `default_model`.
 - **Try another embedding model or splitter:** add it to `embedding_models` or `chunking_strategies` in `rag.yaml`. See [RAG](rag.md).
+- **Let a browser app call the API:** list its origin under `cors.allow_origins` in `app.yaml` (for example `http://localhost:8501`: scheme, host and optional port, no path, no `*`). Only those origins receive CORS headers, credentials are not allowed (the API uses a bearer token), and an empty list adds none. The bundled UI calls the API from its server, so it does not need an entry.
 - **Change a token lifetime:** `auth.access_token_ttl_minutes` and `auth.refresh_token_ttl_days` in `app.yaml`.
