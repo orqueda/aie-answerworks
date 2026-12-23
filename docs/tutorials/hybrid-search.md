@@ -2,7 +2,7 @@
 
 Builds on [Your documents (RAG)](documents-rag.md). You will index a ready-made set of documents, search it three ways (by meaning, by keywords and both merged), see which ranking found each passage, ask a question in chat with the search mode you choose, and check the three modes against a list of questions with known answers. Everything runs on your machine: PostgreSQL, a local embedding model and a local chat model, and optionally a Milvus container; no provider key and no cloud service.
 
-The documents come from a public sample repository that was written for another product. **Only its files are used, as plain data; nothing here calls that product or any of its services.**
+The documents come from [RAG chat app with Azure OpenAI and Azure AI Search](https://github.com/Azure-Samples/azure-search-openai-demo), a public MIT licensed sample repository. *Only its files are used, as plain data; nothing here calls that product or any of its services.*
 
 ## What the search modes do
 
@@ -23,7 +23,7 @@ git clone --depth 1 https://github.com/Azure-Samples/azure-search-openai-demo \
 ls ~/workspace/dataset/azure-search-openai-demo/data
 ```
 
-The `data/` folder holds seven documents about a fictional company (an employee handbook, two near-identical health plan descriptions, a perks program, a role library, a company overview) and one report with charts. `evals/ground_truth.jsonl` has 50 questions with reference answers; each answer ends with the file and page it came from, for example `[PerksPlus.pdf#page=2]`. The repository is MIT licensed.
+The `data/` folder holds seven documents about a fictional company (an employee handbook, two near-identical health plan descriptions, a perks program, a role library, a company overview) and one report with charts. `evals/ground_truth.jsonl` has 50 questions with reference answers; each answer ends with the file and page it came from, for example `[PerksPlus.pdf#page=2]`.
 
 ## 2. Prepare the system
 
@@ -53,6 +53,13 @@ open(p, "w").write(s.replace("default_embedding: openai-small", "default_embeddi
 EOF
 ```
 
+**Restart the API now, with the private config.** The API reads the YAML files once, when it starts (`--reload` only watches Python files), so every change above is invisible to a running API. Stop `make run-api` and start it again in a terminal where the variable is set, and use the same terminal setting for every command in this tutorial that touches the system (ingesting, `milvus_sync`):
+
+```bash
+export ANSWERWORKS_CONFIG_DIR=/tmp/aw-config
+make run-api
+```
+
 The `local-nomic` entry in `rag.yaml` carries two prefixes, `search_query: ` and `search_document: `. That model was trained to see them in front of questions and passages. The API puts them in front automatically: the document prefix is stored with each chunk (a change means indexing again), the query prefix is used only when searching.
 
 To use a hosted embedding model instead, keep `default_embedding: openai-small`, set `OPENAI_API_KEY` in `.env` and skip the `ollama pull`; every later step is the same.
@@ -71,6 +78,7 @@ corpora:
 EOF
 sed -i "s#~/#$HOME/#" /tmp/aw-config/corpora.yaml
 
+export ANSWERWORKS_CONFIG_DIR=/tmp/aw-config      # the private config, also in this terminal
 cd api && uv run python -m scripts.ingest --corpus northwind
 # northwind: indexed 8 file(s) with local-nomic / recursive
 ```
@@ -82,18 +90,34 @@ The folder contains eight supported files (seven PDFs and one Markdown file, the
 ```bash
 login() {
   curl -s localhost:8000/auth/login -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$1\",\"password\":\"$2\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])'
+    -d "{\"email\":\"$1\",\"password\":\"$2\"}" | python3 -c 'import sys,json
+raw = sys.stdin.read()
+try:
+    print(json.loads(raw)["access_token"])
+except (ValueError, KeyError):
+    sys.exit("login failed. The API said: " + (raw[:300] or "nothing (is it running on port 8000?)"))'
 }
 TOKEN=$(login "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
 
 search() {   # search "question" mode
   curl -s localhost:8000/rag/search -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-    -d "{\"query\":\"$1\",\"mode\":\"$2\",\"top_k\":3}" |
+    -d "{\"query\":\"$1\",\"mode\":\"$2\",\"top_k\":6}" |
   python3 -c 'import sys,json
-for h in json.load(sys.stdin)["hits"]:
-    print("%.4f  %s#%d  %s  %r" % (h["score"], h["filename"], h["chunk_index"], h["matched_by"], h["text"][:60]))'
+raw = sys.stdin.read()
+try:
+    hits = json.loads(raw)["hits"]
+except (ValueError, KeyError):
+    sys.exit("search failed. The API said: " + (raw[:300] or "nothing (is it running on port 8000?)"))
+body = json.loads(raw)
+for h in hits:
+    print("%.4f  %s#%d  %s  %r" % (h["score"], h["filename"], h["chunk_index"], h["matched_by"], h["text"][:60]))
+if not hits:
+    print("no hits (searched the index %s / %s in %s mode: run diagnose, below)" % (
+        body["embedding_name"], body["chunking_name"], body["mode"]))'
 }
+```
 
+```bash
 for m in dense lexical hybrid; do echo "== $m"; search "PerksPlus" $m; done
 ```
 
@@ -114,7 +138,55 @@ A typical result (your scores differ with another model):
 0.0318  PerksPlus.pdf#0  ['dense', 'lexical']  'PerksPlus Health and Wellness \nReimbursement Program for\nZav'
 ```
 
-Look at what happened. The name is a word the keyword ranking can use, and it surfaced the title passage `#0`, which the dense ranking left out of its top three; the fusion pulled it into the hybrid results, and every hybrid hit was found by both rankings (`['dense', 'lexical']`).
+> ### Troubleshooting
+> 
+> * If a command prints `login failed` or `search failed`, read what the API said. `nothing` means the API is not running on port 8000. `Internal Server Error` almost always means the database is behind the code: run `make migrate` (migrations 0007 and 0008 are new), restart `make run-api`, and check `curl -s localhost:8000/health/ready`, whose `migrations` check must say `ok`. `Invalid` or `Unauthorized` means a wrong token or password.
+>
+>   Look at what happened. The name is a word the keyword ranking can use, and it surfaced the title passage `#0`, which the dense ranking left out of its top three; the fusion pulled it into the hybrid results, and every hybrid hit was found by both rankings (`['dense', 'lexical']`).
+> 
+> * **No hits?** The search worked but found nothing, which means the index it searched is empty. This function shows what the API is configured for and what is actually stored, side by side:
+> 
+> ```bash
+> diagnose() {
+>   H="Authorization: Bearer $TOKEN"
+>   OPTIONS=$(curl -s localhost:8000/rag/options -H "$H") \
+>   CORPORA=$(curl -s localhost:8000/corpora -H "$H") \
+>   python3 - <<'PY'
+> import json, os, subprocess
+> options = json.loads(os.environ["OPTIONS"])
+> print("The API searches by default:", options["default_embedding"], "/", options["default_chunking"],
+>       "in", options["default_retrieval_mode"], "mode")
+> for m in options["embedding_models"]:
+>     print("  embedding model %-14s provider %-8s available: %s" % (m["name"], m["provider"], m["available"]))
+> corpora = json.loads(os.environ["CORPORA"])
+> if not isinstance(corpora, list) or not corpora:
+>     print("No corpus is visible to this user: ingest it (step 3) and check `public: true`.")
+> for c in corpora:
+>     docs = json.loads(subprocess.run(
+>         ["curl", "-s", "localhost:8000/documents?corpus_id=" + c["id"], "-H", "Authorization: Bearer " + os.environ["TOKEN"]],
+>         capture_output=True, text=True).stdout)
+>     print("Corpus %s: %d document(s)" % (c["name"], len(docs)))
+>     for d in docs[:20]:
+>         stored = ", ".join("%s/%s (%d chunks)" % (i["embedding_name"], i["chunking_name"], i["chunk_count"]) for i in d["indexes"])
+>         print("  %-48s %s: %s" % (d["filename"], d["status"], stored or "no index"))
+> PY
+> }
+> export TOKEN
+> diagnose
+> ```
+> 
+> Compare the two halves:
+> 
+> | What you see | What it means | Fix |
+> |---|---|---|
+> | `The API searches by default: openai-small` but the documents show `local-nomic/recursive` | The running API still has the old configuration | Restart it with `ANSWERWORKS_CONFIG_DIR=/tmp/aw-config` (step 2) |
+> | `local-nomic ... available: False` | The `local` provider is not loaded: it is disabled in the config the API sees, or Ollama is not running | Check `enabled: true` for `local` in `/tmp/aw-config/providers.yaml`, `curl -s localhost:11434/api/tags`, and restart the API |
+> | `No corpus is visible to this user` | Nothing was ingested into the database this API uses, or the corpus is not public | Run step 3 in a terminal with `ANSWERWORKS_CONFIG_DIR` and the same `DATABASE_URL` as the API; the corpus needs `public: true` |
+> | Documents listed, status `ready`, but `no index` | Indexing failed or was never run for them | Run the ingest again and read its messages |
+> | A different `embedding_name/chunking_name` than the default | The documents were indexed with another model or splitter | Search with it (`"embedding": "...", "chunking": "..."` in the request) or ingest again with `--embedding` and `--chunking` |
+> 
+> Searches only compare chunks made by the same embedding model, splitter and document prefix as the index being searched, so an index that exists under another name or prefix is invisible to the default search.
+> 
 
 Now a question that shares few words with its answer:
 
@@ -154,7 +226,9 @@ The sample repository's questions come with the file each answer was taken from.
 ```python
 import json, os, re, httpx
 
-token = os.environ["TOKEN"]
+token = os.environ.get("TOKEN")
+if not token:
+    raise SystemExit("TOKEN is not set: log in (step 4), then run `export TOKEN` in this shell")
 rows = [json.loads(line) for line in open(os.path.expanduser(
     "~/workspace/dataset/azure-search-openai-demo/evals/ground_truth.jsonl"))]
 client = httpx.Client(base_url="http://localhost:8000", timeout=120,
@@ -164,7 +238,12 @@ for mode in ("dense", "lexical", "hybrid"):
     ranks = []
     for row in rows:
         gold = set(re.findall(r"\[([^\]#]+)#page=\d+\]", row["truth"]))
-        hits = client.post("/rag/search", json={"query": row["question"], "mode": mode, "top_k": 5}).json()["hits"]
+        reply = client.post("/rag/search", json={"query": row["question"], "mode": mode, "top_k": 5})
+        if reply.status_code != 200:
+            raise SystemExit(f"search failed ({reply.status_code}) in {mode} mode: {reply.text[:300]}\n"
+                             "401: TOKEN is empty or expired, log in again (step 4). "
+                             "422: the API does not know this request (restart it).")
+        hits = reply.json()["hits"]
         files = [h["filename"] for h in hits]
         ranks.append(next((i + 1 for i, f in enumerate(files) if f in gold), None))
     found = sum(1 for r in ranks if r)
