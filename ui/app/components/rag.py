@@ -94,8 +94,9 @@ def render_sources(citations: list[Citation]) -> None:
                 st.caption(caption)
 
 
-def render_rag_controls() -> RagChoice | None:
-    """Sidebar controls for the Chat page. Returns what to retrieve from, or None when off."""
+def render_rag_controls(page: str = "chat") -> RagChoice | None:
+    """Sidebar controls for a page that can answer from documents (`page` keeps its widgets
+    apart). Returns what to retrieve from, or None when off."""
     options = load_options()
     with st.sidebar:
         st.markdown('<div class="side-label">Documents</div>', unsafe_allow_html=True)
@@ -110,7 +111,7 @@ def render_rag_controls() -> RagChoice | None:
         if not enabled:
             return None
         with st.expander("Retrieval settings", expanded=False):
-            model, strategy = pick_index(options, "chat")
+            model, strategy = pick_index(options, page)
             modes = options.retrieval_modes
             mode = st.selectbox(
                 "Search mode",
@@ -119,7 +120,7 @@ def render_rag_controls() -> RagChoice | None:
                 if options.default_retrieval_mode in modes
                 else 0,
                 format_func=lambda m: MODE_LABELS.get(m, m),
-                key="chat-mode",
+                key=f"{page}-mode",
                 help="Meaning compares embeddings, keywords match the words of the question "
                 "(good for names and codes), both merges the two rankings.",
             )

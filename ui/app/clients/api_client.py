@@ -274,7 +274,9 @@ def get_models(token: str | None = None) -> ModelsResponse:
         return ModelsResponse(models=[fallback_model()])
 
 
-def _payload(question: str, model: ModelInfo, force_bad_first_response: bool) -> dict[str, Any]:
+def _payload(
+    question: str, model: ModelInfo, force_bad_first_response: bool, rag: RagChoice | None = None
+) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "question": question,
         "model": model.id,
@@ -282,6 +284,9 @@ def _payload(question: str, model: ModelInfo, force_bad_first_response: bool) ->
     }
     if model.provider:
         payload["provider"] = model.provider
+    if rag is not None:
+        payload["use_rag"] = True
+        payload.update(rag.model_dump(exclude_none=True))  # [] keeps meaning "no shared corpora"
     return payload
 
 
@@ -293,12 +298,16 @@ def _error_detail(response: httpx.Response) -> Any:
 
 
 def call_api(
-    question: str, model: ModelInfo, force_bad_first_response: bool, token: str | None = None
+    question: str,
+    model: ModelInfo,
+    force_bad_first_response: bool,
+    rag: RagChoice | None = None,
+    token: str | None = None,
 ) -> AskResponse:
     with tracing.client_span("POST", "/ask") as span:
         response = httpx.post(
             _url("/ask"),
-            json=_payload(question, model, force_bad_first_response),
+            json=_payload(question, model, force_bad_first_response, rag),
             headers=_headers(token),
             timeout=config.ASK_TIMEOUT_SECONDS,
         )
@@ -372,9 +381,10 @@ def call_streaming_api(
     model: ModelInfo,
     force_bad_first_response: bool,
     render_answer: Callable[[str], Any],
+    rag: RagChoice | None = None,
     token: str | None = None,
 ) -> AskResponse:
-    payload = _payload(question, model, force_bad_first_response)
+    payload = _payload(question, model, force_bad_first_response, rag)
     return _read_stream("/ask", payload, token, render_answer, AskResponse)
 
 

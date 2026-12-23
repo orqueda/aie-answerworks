@@ -2,12 +2,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 
 from app.core.permissions import active_user
-from app.schemas.ask import AskRequest, AskResponse, ModelsResponse
-from app.services.llm import service
+from app.db.models import User
+from app.db.session import get_session
+from app.schemas.ask import AskRequest, GroundedAskResponse, ModelsResponse
+from app.services import ask_service
 from app.services.llm.errors import LLMServiceError
 from app.services.llm.registry import ProviderRegistry, get_registry
+from app.services.rag.context import RagContext, get_rag_context
+from app.services.rag.errors import RagError
 
 router = APIRouter()
 SignedIn = [Depends(active_user)]
@@ -36,14 +41,25 @@ def ask_requires_post() -> None:
     )
 
 
-@router.post("/ask", response_model=AskResponse, dependencies=SignedIn)
-def ask(request: AskRequest, registry: Registry) -> AskResponse | StreamingResponse:
+@router.post("/ask", response_model=GroundedAskResponse)
+def ask(
+    request: AskRequest,
+    registry: Registry,
+    db: Annotated[Session, Depends(get_session)],
+    user: Annotated[User, Depends(active_user)],
+    rag: Annotated[RagContext, Depends(get_rag_context)],
+) -> GroundedAskResponse | StreamingResponse:
+    """Ask one question; nothing is stored. With `use_rag` the answer is grounded in passages
+    from your documents and the corpora you can read, and the passages come back as `citations`.
+    """
     try:
         resolved = registry.resolve(request.provider, request.model)
+        question, citations = ask_service.ground(db, user, request, rag)
         if request.stream:
             return StreamingResponse(
-                service.stream_answer(request, resolved), media_type="text/event-stream"
+                ask_service.stream(request, question, citations, resolved),
+                media_type="text/event-stream",
             )
-        return service.answer_question(request, resolved)
-    except LLMServiceError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+        return ask_service.answer(request, question, citations, resolved)
+    except (LLMServiceError, RagError) as exc:
+        raise HTTPException(exc.status_code, exc.detail) from exc

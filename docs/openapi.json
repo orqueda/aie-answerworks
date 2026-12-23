@@ -19,6 +19,43 @@
       "AskRequest": {
         "additionalProperties": false,
         "properties": {
+          "chunking": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunking"
+          },
+          "corpus_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corpus Ids"
+          },
+          "embedding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding"
+          },
           "force_bad": {
             "default": false,
             "title": "Force Bad",
@@ -56,9 +93,30 @@
             "title": "Question",
             "type": "string"
           },
+          "retrieval_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dense",
+                  "lexical",
+                  "hybrid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Mode"
+          },
           "stream": {
             "default": false,
             "title": "Stream",
+            "type": "boolean"
+          },
+          "use_rag": {
+            "default": false,
+            "title": "Use Rag",
             "type": "boolean"
           }
         },
@@ -66,51 +124,6 @@
           "question"
         ],
         "title": "AskRequest",
-        "type": "object"
-      },
-      "AskResponse": {
-        "properties": {
-          "answer": {
-            "title": "Answer",
-            "type": "string"
-          },
-          "cost_usd": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cost Usd"
-          },
-          "latency_ms": {
-            "title": "Latency Ms",
-            "type": "integer"
-          },
-          "model": {
-            "title": "Model",
-            "type": "string"
-          },
-          "provider": {
-            "title": "Provider",
-            "type": "string"
-          },
-          "tokens_used": {
-            "title": "Tokens Used",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "answer",
-          "provider",
-          "model",
-          "tokens_used",
-          "latency_ms",
-          "cost_usd"
-        ],
-        "title": "AskResponse",
         "type": "object"
       },
       "Body_upload_document_documents_post": {
@@ -1199,6 +1212,59 @@
           "available"
         ],
         "title": "EmbeddingStatus",
+        "type": "object"
+      },
+      "GroundedAskResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "tokens_used": {
+            "title": "Tokens Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answer",
+          "provider",
+          "model",
+          "tokens_used",
+          "latency_ms",
+          "cost_usd"
+        ],
+        "title": "GroundedAskResponse",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2430,6 +2496,7 @@
     },
     "/ask": {
       "post": {
+        "description": "Ask one question; nothing is stored. With `use_rag` the answer is grounded in passages\nfrom your documents and the corpora you can read, and the passages come back as `citations`.",
         "operationId": "ask_ask_post",
         "requestBody": {
           "content": {
@@ -2446,7 +2513,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AskResponse"
+                  "$ref": "#/components/schemas/GroundedAskResponse"
                 }
               }
             },

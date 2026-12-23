@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from app.core import tracing
 from app.core.telemetry import telemetry
-from app.schemas.ask import AskRequest, AskResponse, ModelOutput
+from app.schemas.ask import AskResponse, ModelOutput
 from app.services.llm.base import ChatMessage, Completion, StreamEnd, TextDelta, Usage
 from app.services.llm.costs import compute_cost_usd
 from app.services.llm.errors import (
@@ -64,15 +64,6 @@ def _complete(resolved: ResolvedModel, messages: list[ChatMessage]) -> Completio
         raise LLMServiceError(502, FAILED) from exc
 
 
-def answer_question(request: AskRequest, resolved: ResolvedModel) -> AskResponse:
-    """Ask the model one standalone question."""
-    return complete_answer(
-        [ChatMessage("user", request.question)],
-        resolved,
-        force_bad_first_response=request.force_bad_first_response or request.force_bad,
-    )
-
-
 def complete_answer(
     messages: list[ChatMessage], resolved: ResolvedModel, force_bad_first_response: bool = False
 ) -> AskResponse:
@@ -112,17 +103,6 @@ def complete_answer(
 
 def sse_event(event_type: str, data: dict[str, object]) -> str:
     return f"event: {event_type}\ndata: {json.dumps(data)}\n\n"
-
-
-def stream_answer(request: AskRequest, resolved: ResolvedModel) -> Iterator[str]:
-    """Server-sent events: `delta` per chunk, then `done` (or `error`)."""
-    events = stream_events(
-        [ChatMessage("user", request.question)],
-        resolved,
-        force_bad_first_response=request.force_bad_first_response or request.force_bad,
-    )
-    for event_type, data in events:
-        yield sse_event(event_type, data)
 
 
 def stream_events(

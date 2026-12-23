@@ -222,7 +222,7 @@ class TestAsk(ApiTestCase):
         client = TestClient(app, raise_server_exceptions=False)
         with (
             self.assertLogs("app.api.errors", level="ERROR"),
-            patch("app.api.v1.ask.service.answer_question", side_effect=ValueError("secret")),
+            patch("app.api.v1.ask.ask_service.answer", side_effect=ValueError("secret")),
         ):
             response = client.post("/ask", json={"question": "Hi"})
 

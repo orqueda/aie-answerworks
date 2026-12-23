@@ -61,7 +61,7 @@ Optional fields: `embedding`, `chunking` (which index to search), `mode` (`dense
 
 ## Chat with documents
 
-`POST /chat` takes `use_rag`, `embedding`, `chunking`, `retrieval_mode` (same values as `mode` above) and `corpus_ids` with the same meaning; the response and the streaming `done` event gain `citations`. `GET /conversations/{id}` returns `citations` on each assistant message, limited to passages you can still read.
+`POST /chat` takes `use_rag`, `embedding`, `chunking`, `retrieval_mode` (same values as `mode` above) and `corpus_ids` with the same meaning; the response and the streaming `done` event gain `citations`. `POST /ask` takes the same five fields and returns `citations` the same way, but stores nothing. `GET /conversations/{id}` returns `citations` on each assistant message, limited to passages you can still read.
 
 ## Status codes
 

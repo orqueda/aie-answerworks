@@ -11,7 +11,7 @@ Every route except `/health`, `/health/ready`, `/auth/login` and `/auth/refresh`
 | Admin | `/admin/users` (create, list, update, reset password), `GET /admin/status`, `GET /monitoring/status` and `POST /monitoring/token` (admin or monitor; the dashboards themselves are served under `/monitoring/grafana/`) | [Authorization](authorization.md), [Observability](../observability.md) |
 | Metrics | `GET /metrics` (Prometheus; needs `METRICS_TOKEN`, off without it) | [Observability](../observability.md) |
 | Models | `GET /models` | |
-| Questions | `POST /ask` (one stateless question; nothing is stored) | |
+| Questions | `POST /ask` (one stateless question; nothing is stored; `use_rag` grounds it in your documents) | [Documents, corpora and retrieval](documents.md) |
 | Chat | `POST /chat`, `GET /chat/requests/{key}`, `/conversations` | [Conversations and chat](conversations.md) |
 | Documents | `/documents`, `/corpora`, `/rag/options`, `/rag/search` | [Documents, corpora and retrieval](documents.md) |
 

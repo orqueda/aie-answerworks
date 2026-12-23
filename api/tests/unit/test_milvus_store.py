@@ -259,6 +259,7 @@ class TestFactory(unittest.TestCase):
         _milvus.cache_clear()
         settings = self.settings(type="milvus", collection_prefix="demo", analyzer="standard")
         settings.env.milvus_uri = "http://milvus.invalid:19530"
+        settings.env.milvus_token = ""
 
         first, second = build_store(settings), build_store(settings)
 
