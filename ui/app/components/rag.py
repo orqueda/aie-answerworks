@@ -119,7 +119,7 @@ def render_rag_controls(page: str = "chat") -> RagChoice | None:
                 index=modes.index(options.default_retrieval_mode)
                 if options.default_retrieval_mode in modes
                 else 0,
-                format_func=lambda m: MODE_LABELS.get(m, m),
+                format_func=lambda m: MODE_LABELS.get(str(m), str(m)),
                 key=f"{page}-mode",
                 help="Meaning compares embeddings, keywords match the words of the question "
                 "(good for names and codes), both merges the two rankings.",

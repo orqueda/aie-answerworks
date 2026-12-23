@@ -1,0 +1,13 @@
+{
+  "pythonVersion": "3.13",
+  "executionEnvironments": [
+    {
+      "root": "api",
+      "extraPaths": ["api", "api/.venv/lib/python3.13/site-packages"]
+    },
+    {
+      "root": "ui",
+      "extraPaths": ["ui", "ui/.venv/lib/python3.13/site-packages"]
+    }
+  ]
+}
