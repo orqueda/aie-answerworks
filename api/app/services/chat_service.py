@@ -100,11 +100,12 @@ def _prepare(
         conversation = conversation_service.get(db, user, request.conversation_id)
     question = request.message
     citations: list[Citation] = []
+    mode = retrieval_service.resolve_mode(rag, request.retrieval_mode) if rag else None
     # Embedding the question needs no database, so it runs beside the history read; the vector
     # search follows on this session (a session is not shared between threads).
     with ThreadPoolExecutor(max_workers=1) as pool:
         embedding = None
-        if request.use_rag and rag is not None:
+        if request.use_rag and rag is not None and mode and retrieval_service.needs_vector(mode):
             embedding = pool.submit(
                 copy_context().run,
                 retrieval_service.embed_query,
@@ -119,7 +120,7 @@ def _prepare(
             history = [ChatMessage(m.role.value, m.content) for m in stored]
         resolved = _resolve(registry, request, conversation)
         vector = embedding.result() if embedding is not None else None
-    if rag is not None and vector is not None:
+    if request.use_rag and rag is not None:
         hits = retrieval_service.retrieve(
             db,
             user,
@@ -129,6 +130,7 @@ def _prepare(
             request.chunking,
             request.corpus_ids,
             vector=vector,
+            mode=mode,
         )
         citations = [retrieval_service.citation(hit) for hit in hits]
         if hits:

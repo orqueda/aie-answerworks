@@ -281,6 +281,22 @@
             ],
             "title": "Request Key"
           },
+          "retrieval_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dense",
+                  "lexical",
+                  "hybrid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Mode"
+          },
           "stream": {
             "default": false,
             "title": "Stream",
@@ -389,6 +405,11 @@
             "title": "Embedding Dimensions",
             "type": "integer"
           },
+          "embedding_document_prefix": {
+            "default": "",
+            "title": "Embedding Document Prefix",
+            "type": "string"
+          },
           "embedding_model": {
             "title": "Embedding Model",
             "type": "string"
@@ -483,6 +504,14 @@
           "filename": {
             "title": "Filename",
             "type": "string"
+          },
+          "matched_by": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched By",
+            "type": "array"
           },
           "score": {
             "anyOf": [
@@ -1212,6 +1241,11 @@
             "title": "Embedding Dimensions",
             "type": "integer"
           },
+          "embedding_document_prefix": {
+            "default": "",
+            "title": "Embedding Document Prefix",
+            "type": "string"
+          },
           "embedding_model": {
             "title": "Embedding Model",
             "type": "string"
@@ -1651,6 +1685,15 @@
             "title": "Default Embedding",
             "type": "string"
           },
+          "default_retrieval_mode": {
+            "enum": [
+              "dense",
+              "lexical",
+              "hybrid"
+            ],
+            "title": "Default Retrieval Mode",
+            "type": "string"
+          },
           "embedding_models": {
             "items": {
               "$ref": "#/components/schemas/EmbeddingOption"
@@ -1661,6 +1704,18 @@
           "max_upload_mb": {
             "title": "Max Upload Mb",
             "type": "integer"
+          },
+          "retrieval_modes": {
+            "items": {
+              "enum": [
+                "dense",
+                "lexical",
+                "hybrid"
+              ],
+              "type": "string"
+            },
+            "title": "Retrieval Modes",
+            "type": "array"
           },
           "supported_formats": {
             "items": {
@@ -1679,6 +1734,8 @@
           "chunking_strategies",
           "default_embedding",
           "default_chunking",
+          "retrieval_modes",
+          "default_retrieval_mode",
           "top_k",
           "supported_formats",
           "max_upload_mb"
@@ -1808,6 +1865,22 @@
             ],
             "title": "Embedding"
           },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dense",
+                  "lexical",
+                  "hybrid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
           "query": {
             "maxLength": 2000,
             "minLength": 1,
@@ -1850,11 +1923,21 @@
             },
             "title": "Hits",
             "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "dense",
+              "lexical",
+              "hybrid"
+            ],
+            "title": "Mode",
+            "type": "string"
           }
         },
         "required": [
           "embedding_name",
           "chunking_name",
+          "mode",
           "hits"
         ],
         "title": "SearchResponse",

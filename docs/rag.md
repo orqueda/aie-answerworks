@@ -11,8 +11,8 @@ file -> parse -> split into chunks -> embed each chunk -> store -> (later) embed
 1. **Parse.** PDF, TXT, Markdown, Word (`.docx`) and HTML (`.html`, `.htm`) are turned into plain text. Anything else is refused with a message. HTML keeps the visible text and its title, and drops scripts, styles and markup. Word keeps paragraphs and table text. Files must be UTF-8 when they are text. The text is stored with the document so it can be indexed again without the original file.
 2. **Split.** The text is cut into chunks by the chosen *splitting strategy*.
 3. **Embed.** Every chunk is turned into a vector by the chosen *embedding model*.
-4. **Store.** Chunks and vectors go into the `chunks` table (pgvector), together with a record of how they were made.
-5. **Retrieve.** The question is embedded with the same model, and the closest chunks by cosine similarity are returned, restricted to the documents the user may read.
+4. **Store.** Chunks and vectors go into the `chunks` table (pgvector), together with a record of how they were made. With the Milvus option the vectors are also indexed there (see [Vector store](#vector-store)).
+5. **Retrieve.** By default the question is embedded with the same model and the closest chunks by cosine similarity are returned, restricted to the documents the user may read. See [Search modes](#search-modes) for keyword and hybrid search.
 
 ## Several embedding models and splitting strategies
 
@@ -53,6 +53,7 @@ Each row in `chunks` stores how it was produced:
 | Column | Meaning |
 |---|---|
 | `embedding_name`, `embedding_provider`, `embedding_model`, `embedding_dimensions` | Which embedding model made the vector |
+| `embedding_document_prefix` | Text put in front of the passage before it was embedded (empty for most models) |
 | `chunking_name`, `chunking_method`, `chunk_size`, `chunk_overlap` | Which strategy cut the text |
 | `chunk_index` | Position of the chunk in the document, for the index it belongs to |
 
@@ -72,9 +73,40 @@ A document is eligible for a user when it is ready and either belongs to that us
 
 See [Documents and corpora](api/documents.md) for the endpoints.
 
+## Search modes
+
+A search can rank passages three ways. The mode comes from `retrieval.mode` in `config/rag.yaml` (`dense` by default) and a request can override it with `mode` (`/rag/search`) or `retrieval_mode` (`/chat`).
+
+| Mode | Ranking |
+|---|---|
+| `dense` | Cosine similarity between the embedded question and each passage. `retrieval.min_score` drops weak matches |
+| `lexical` | PostgreSQL full-text search on the words of the question: a passage matches when it contains any of them and ranks higher the more it contains. The question is not embedded. Words are not weighted by how rare they are |
+| `hybrid` | The dense and lexical rankings (each limited to `retrieval.candidates` passages) merged by reciprocal rank fusion: a passage scores the sum of `weight / (rrf_k + rank)` over the rankings that returned it |
+
+Each hit lists `matched_by` (`dense`, `lexical` or both). Scores are only comparable within one mode. All three modes apply the same access rule, so revoking a grant takes effect on the next request in every mode. Keyword and hybrid search use a full-text index created by the migration (`english` configuration); another `text_search_config` works but is not indexed. The search store is behind the `VectorStore` interface (`search` for the dense ranking, `search_text` for the lexical one).
+
+Some embedding models expect a short prefix in front of questions and passages (for example `search_query: ` and `search_document: `). Set `query_prefix` and `document_prefix` on the model in `rag.yaml`; the API adds them. The document prefix is stored on each chunk and is part of the index identity, so changing it means indexing again, while the query prefix applies only when searching. For a walk-through, see [Hybrid search](tutorials/hybrid-search.md).
+
+## Vector store
+
+`vector_store.type` in `config/rag.yaml` picks where searches run:
+
+| Type | What it is | Keyword ranking |
+|---|---|---|
+| `pgvector` (default) | Vectors and chunks in PostgreSQL. Nothing else to run | PostgreSQL full-text search: words are matched, but not weighted by how rare they are |
+| `milvus` | A Milvus server holds a search index (a dense vector and a BM25 index per chunk, with the owner and corpus used to filter). PostgreSQL still holds every chunk with its text and vector | BM25: rare words count for more, with stemming and stop words (`analyzer: english`) |
+
+Both sit behind the same `VectorStore` interface, so the endpoints, access rule, citations and tutorials do not change. With Milvus:
+
+- **One collection per index** (embedding model, document prefix and splitter), created the first time documents are indexed with it. Names are `<collection_prefix>_<hash>`.
+- **The access rule is checked twice.** The search filter is built from the user's own id and the corpora they may read (read from PostgreSQL at request time), and every returned chunk is loaded from PostgreSQL and checked against the same rule, so a revoked grant or a deleted document stops appearing on the next request.
+- **Consistency.** Milvus is not part of the PostgreSQL transaction. New vectors are inserted before the commit (a failure leaves unused vectors that searches ignore) and vectors of deleted chunks are removed after the commit (a rollback loses nothing). If the two drift apart, for example after restoring a backup, run `cd api && uv run python -m scripts.milvus_sync` to copy every chunk into Milvus and `--prune` to delete vectors that have no chunk.
+- **Switching on.** Start a server (`docker compose --profile milvus up -d milvus`, see [Deployment](deployment.md)), set `MILVUS_URI`, change `vector_store.type`, restart the API, then run `milvus_sync` once for documents that were indexed before.
+- **Readiness.** `/health/ready` gains a `vector_store` check. When Milvus is down, search answers 503 with a generic message and the rest of the API keeps working.
+
 ## Using it in chat
 
-`POST /chat` accepts `use_rag: true`, optionally `embedding`, `chunking` and `corpus_ids`. The model receives the question preceded by numbered excerpts and is asked to cite them as `[1]`, `[2]`. The stored user message stays your original question. Each answer returns `citations` (filename, passage, similarity, and the embedding model and strategy of the index). When nothing relevant is found, the question is sent unchanged. Retrieval failures (unknown model, unavailable embedding provider) are reported before the language model is called and nothing is stored.
+`POST /chat` accepts `use_rag: true`, optionally `embedding`, `chunking`, `retrieval_mode` and `corpus_ids`. The model receives the question preceded by numbered excerpts and is asked to cite them as `[1]`, `[2]`. The stored user message stays your original question. Each answer returns `citations` (filename, passage, score, which rankings found it, and the embedding model and strategy of the index). When nothing relevant is found, the question is sent unchanged. Retrieval failures (unknown model, unavailable embedding provider) are reported before the language model is called and nothing is stored.
 
 `POST /rag/search` runs only the retrieval step, without a language model, which is useful for comparing indexes.
 

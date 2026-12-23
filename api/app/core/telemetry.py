@@ -23,6 +23,8 @@ STAGES = frozenset(
         "embed.query",
         "embed.batch",
         "vector.search",
+        "text.search",
+        "rag.fuse",
         "llm.complete",
         "chat.persist",
     }

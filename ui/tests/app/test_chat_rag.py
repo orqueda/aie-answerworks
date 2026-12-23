@@ -72,6 +72,41 @@ class TestChatWithDocuments(unittest.TestCase):
         body = sent(self.chat)
         self.assertEqual((body["embedding"], body["chunking"]), ("large", "sentence"))
 
+    def test_the_search_mode_defaults_to_the_servers_and_can_be_chosen(self):
+        modes = {**RAG_OPTIONS, "retrieval_modes": ["dense", "lexical", "hybrid"]}
+        self.options.respond(json={**modes, "default_retrieval_mode": "hybrid"})
+        at = new_app(view=CHAT).run()
+        toggle(at).set_value(True).run()
+        picker = next(s for s in at.selectbox if s.key == "chat-mode")
+        self.assertEqual(picker.value, "hybrid")
+        picker.select("lexical")
+        at.chat_input[0].set_value("q").run()
+
+        self.assertEqual(sent(self.chat)["retrieval_mode"], "lexical")
+
+    def test_an_unknown_default_mode_falls_back_to_the_first(self):
+        self.options.respond(json={**RAG_OPTIONS, "default_retrieval_mode": "other"})
+        at = new_app(view=CHAT).run()
+        toggle(at).set_value(True).run()
+
+        self.assertEqual(next(s for s in at.selectbox if s.key == "chat-mode").value, "dense")
+
+    def test_sources_say_which_rankings_found_a_passage(self):
+        both = {**CITATION, "matched_by": ["dense", "lexical"]}
+        keywords = {**CITATION, "chunk_id": "c-2", "matched_by": ["lexical"]}
+        self.chat.respond(json={**CHAT_RESULT, "citations": [both, keywords]})
+
+        at = new_app(view=CHAT).run()
+        at.chat_input[0].set_value("q").run()
+
+        sources = next(e for e in at.expander if e.label == "Sources (2)")
+        text = " ".join(m.value for m in sources.markdown)
+        captions = " ".join(c.value for c in sources.caption)
+        self.assertIn("score 0.82", text)
+        self.assertNotIn("similarity", text)
+        self.assertIn("found by meaning + keywords", captions)
+        self.assertIn("found by keywords", captions)
+
     def test_corpora_can_be_narrowed(self):
         at = new_app(view=CHAT).run()
         toggle(at).set_value(True).run()

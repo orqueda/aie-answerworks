@@ -28,6 +28,7 @@ dependencies = [
     "opentelemetry-api>=1.45.0",
     "opentelemetry-sdk>=1.45.0",
     "opentelemetry-exporter-otlp-proto-http>=1.45.0",
+    "pymilvus>=2.6,<3",
 ]
 
 [project.optional-dependencies]
@@ -62,3 +63,7 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.13"
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["pymilvus", "pymilvus.*"]
+ignore_missing_imports = true  # the client ships no type information

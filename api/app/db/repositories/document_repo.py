@@ -17,6 +17,7 @@ class IndexSummary:
     embedding_provider: str
     embedding_model: str
     embedding_dimensions: int
+    embedding_document_prefix: str
     chunking_name: str
     chunking_method: str
     chunk_size: int
@@ -29,6 +30,7 @@ INDEX_COLUMNS = (
     Chunk.embedding_provider,
     Chunk.embedding_model,
     Chunk.embedding_dimensions,
+    Chunk.embedding_document_prefix,
     Chunk.chunking_name,
     Chunk.chunking_method,
     Chunk.chunk_size,
@@ -49,6 +51,10 @@ def delete(db: Session, document: Document) -> None:
 
 def get(db: Session, document_id: uuid.UUID, visible: ColumnElement[bool]) -> Document | None:
     return db.scalar(select(Document).where(Document.id == document_id, visible))
+
+
+def ids_in_corpus(db: Session, corpus_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(db.scalars(select(Document.id).where(Document.corpus_id == corpus_id)))
 
 
 def get_in_corpus(db: Session, corpus_id: uuid.UUID, filename: str) -> Document | None:

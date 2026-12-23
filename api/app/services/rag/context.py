@@ -10,7 +10,7 @@ from app.services.llm.registry import ProviderRegistry, get_registry
 from app.services.rag.embeddings import Embedder, build_embedder
 from app.services.rag.index import IndexSpec, resolve_spec
 from app.services.rag.vector_store.base import VectorStore
-from app.services.rag.vector_store.pgvector import PgVectorStore
+from app.services.rag.vector_store.factory import build_store
 
 
 @dataclass(frozen=True)
@@ -30,4 +30,4 @@ def get_rag_context(
     settings: Annotated[Settings, Depends(get_settings)],
     registry: Annotated[ProviderRegistry, Depends(get_registry)],
 ) -> RagContext:
-    return RagContext(settings, registry, PgVectorStore())
+    return RagContext(settings, registry, build_store(settings))

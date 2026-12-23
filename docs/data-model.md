@@ -79,6 +79,7 @@ One row per explicit grant: `corpus_id` and `user_id` (together the primary key,
 | chunk_index, text | Position and content |
 | embedding | pgvector `vector` (any length; JSON on SQLite in tests) |
 | embedding_name, embedding_provider, embedding_model, embedding_dimensions | The embedding model that made the vector |
+| embedding_document_prefix | Text put in front of the passage before it was embedded (empty for most models) |
 | chunking_name, chunking_method, chunk_size, chunk_overlap | The splitting strategy that cut the text |
 | created_at | |
 

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import REPO_ROOT
 from app.core.settings import CorporaConfig, CorpusConfig
 from app.db.models import Corpus, Role, User
-from app.db.repositories import corpus_repo, user_repo
+from app.db.repositories import corpus_repo, document_repo, user_repo
 from app.schemas.rag import CorpusCreate, CorpusOut, CorpusUpdate, IngestResult
 from app.services.rag import ingestion
 from app.services.rag.context import RagContext
@@ -18,6 +18,7 @@ from app.services.rag.retriever import accessible_corpus_ids
 from app.services.rag.sources.base import Source
 from app.services.rag.sources.filesystem import FilesystemSource
 from app.services.rag.sources.url import UrlSource
+from app.services.rag.vector_store.base import VectorStore
 
 NOT_FOUND = "Corpus not found."
 
@@ -73,8 +74,11 @@ def update(db: Session, corpus_id: uuid.UUID, body: CorpusUpdate) -> Corpus:
     return corpus_repo.save(db, corpus)
 
 
-def delete(db: Session, corpus_id: uuid.UUID) -> None:
-    corpus_repo.delete(db, get(db, corpus_id))
+def delete(db: Session, corpus_id: uuid.UUID, store: VectorStore) -> None:
+    corpus = get(db, corpus_id)
+    for document_id in document_repo.ids_in_corpus(db, corpus.id):
+        store.delete(db, document_id)  # the store drops what it keeps outside the chunks table
+    corpus_repo.delete(db, corpus)
 
 
 def granted_users(db: Session, corpus_id: uuid.UUID) -> list[User]:

@@ -12,7 +12,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
-from app.db.base import Base
+from app.db.base import Base, include_object
 from app.db.models import Role, User
 from app.db.session import create_db_engine
 
@@ -60,7 +60,10 @@ class MigrationChecks:
             },
         )
         with engine.connect() as connection:
-            diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+            diff = compare_metadata(
+                MigrationContext.configure(connection, opts={"include_object": include_object}),
+                Base.metadata,
+            )
         self.assertEqual(diff, [], "models and migrations have drifted; add a migration")
 
     def test_chunks_record_the_embedding_model_and_splitter(self):
@@ -80,6 +83,7 @@ class MigrationChecks:
                 "embedding_provider",
                 "embedding_model",
                 "embedding_dimensions",
+                "embedding_document_prefix",
                 "chunking_name",
                 "chunking_method",
                 "chunk_size",

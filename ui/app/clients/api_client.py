@@ -31,6 +31,7 @@ class Citation(BaseModel):
     score: float | None = None
     embedding_name: str = ""
     chunking_name: str = ""
+    matched_by: list[str] = []  # "dense" and/or "lexical": which rankings returned the passage
 
 
 class AskResponse(BaseModel):
@@ -155,6 +156,8 @@ class RagOptions(BaseModel):
     chunking_strategies: list[ChunkingOption]
     default_embedding: str
     default_chunking: str
+    retrieval_modes: list[str] = ["dense"]
+    default_retrieval_mode: str = "dense"
     supported_formats: list[str] = []
     max_upload_mb: int = 10
 
@@ -171,6 +174,7 @@ class RagChoice(BaseModel):
 
     embedding: str | None = None
     chunking: str | None = None
+    retrieval_mode: str | None = None  # dense, lexical or hybrid; None = the server's default
     corpus_ids: list[str] | None = None  # None = every corpus the user can read
 
 

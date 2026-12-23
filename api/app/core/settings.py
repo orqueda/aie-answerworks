@@ -97,6 +97,12 @@ class EmbeddingModelConfig(_Strict):
     provider: str
     model: str
     dimensions: int = Field(gt=0)
+    # Some models are trained to see a short instruction in front of the text: one for questions
+    # and one for passages (for example "search_query: " and "search_document: "). The document
+    # prefix changes the stored vectors, so it is part of the index identity; changing either
+    # prefix means indexing the documents again.
+    query_prefix: str = ""
+    document_prefix: str = ""
 
 
 ChunkingMethod = Literal["fixed", "recursive", "paragraph", "sentence"]
@@ -114,13 +120,41 @@ class ChunkingConfig(_Strict):
         return self
 
 
+RetrievalMode = Literal["dense", "lexical", "hybrid"]
+
+
+class FusionConfig(_Strict):
+    """How the dense and lexical rankings are merged in hybrid search (reciprocal rank fusion)."""
+
+    method: Literal["rrf"] = "rrf"
+    rrf_k: int = Field(default=60, gt=0)
+    dense_weight: float = Field(default=1.0, ge=0.0)
+    lexical_weight: float = Field(default=1.0, ge=0.0)
+
+    @model_validator(mode="after")
+    def some_weight_must_be_positive(self) -> "FusionConfig":
+        if self.dense_weight == 0 and self.lexical_weight == 0:
+            raise ValueError("at least one fusion weight must be above zero")
+        return self
+
+
 class RetrievalConfig(_Strict):
     top_k: int = Field(gt=0)
-    min_score: float = Field(ge=0.0, le=1.0)
+    min_score: float = Field(ge=0.0, le=1.0)  # applies to dense (cosine) scores only
+    mode: RetrievalMode = "dense"
+    candidates: int = Field(default=20, gt=0)  # taken from each ranking before they are merged
+    fusion: FusionConfig = FusionConfig()
+    # PostgreSQL text search configuration for the lexical ranking. The index created by the
+    # migration uses "english"; another value works but is not indexed.
+    text_search_config: str = Field(default="english", pattern=r"^[a-z_]+$")
 
 
 class VectorStoreConfig(_Strict):
-    type: Literal["pgvector"]
+    # pgvector keeps the vectors in PostgreSQL. milvus keeps them in a Milvus server (address in
+    # MILVUS_URI) as a search index; PostgreSQL still holds every chunk and can rebuild it.
+    type: Literal["pgvector", "milvus"]
+    collection_prefix: str = Field(default="answerworks", pattern=r"^[A-Za-z][A-Za-z0-9_]{0,40}$")
+    analyzer: Literal["english", "standard"] = "english"  # how Milvus splits text into words
 
 
 class RagConfig(_Strict):
@@ -260,6 +294,9 @@ class EnvSettings(BaseSettings):
     monitoring_jwt_secret: str = ""
     grafana_url: str = "http://localhost:3000"
     api_public_url: str = "http://localhost:8000"
+    # Used when `vector_store.type` is milvus.
+    milvus_uri: str = "http://localhost:19530"
+    milvus_token: str = ""
 
 
 class TracingConfig(_Strict):

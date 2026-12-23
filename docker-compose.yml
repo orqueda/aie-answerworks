@@ -34,6 +34,7 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-answerworks}:${POSTGRES_PASSWORD:-answerworks}@db:5432/${POSTGRES_DB:-answerworks}
       ANSWERWORKS_CONFIG_DIR: /srv/answerworks/config
       OTLP_ENDPOINT: http://otel-collector:4318   # used when TRACING_ENABLED=true in .env
+      MILVUS_URI: http://milvus:19530   # used when vector_store.type is milvus (profile "milvus")
       GRAFANA_URL: http://grafana:3000   # the dashboards are served through the API
       # Ollama or another model server on the host: use http://host.docker.internal:<port>
       # as base_url in providers.yaml (localhost would be the container itself).
@@ -46,6 +47,33 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # A single Milvus server for search (keyword ranking with BM25 and vectors), optional. Start it with
+  #   docker compose --profile milvus up -d milvus
+  # then set `vector_store.type: milvus` in rag.yaml and run `python -m scripts.milvus_sync` once for
+  # documents indexed before. PostgreSQL keeps every chunk; Milvus is an index that can be rebuilt.
+  # Data lives in the milvus-data volume. Published on localhost only (MILVUS_PORT moves it).
+  milvus:
+    profiles: ["milvus"]
+    image: milvusdb/milvus:v2.6.28
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      COMMON_STORAGETYPE: local
+      DEPLOY_MODE: STANDALONE
+    volumes:
+      - milvus-data:/var/lib/milvus
+    ports:
+      - "127.0.0.1:${MILVUS_PORT:-19530}:19530"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
 
   # Re-ingests corpora that have `refresh_minutes` in corpora.yaml. Off by default:
   #   docker compose --profile scheduler up -d
@@ -203,6 +231,7 @@ services:
 
 volumes:
   db-data:
+  milvus-data:
   tempo-data:
   prometheus-data:
   grafana-data:

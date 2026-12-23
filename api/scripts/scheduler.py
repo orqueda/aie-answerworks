@@ -27,7 +27,7 @@ from app.services.llm.registry import get_registry
 from app.services.rag import corpus_service
 from app.services.rag.context import RagContext
 from app.services.rag.errors import RagError
-from app.services.rag.vector_store.pgvector import PgVectorStore
+from app.services.rag.vector_store.factory import build_store
 
 logger = logging.getLogger("scheduler")
 
@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging("INFO")
     monitoring = load_monitoring()
     init_tracing(monitoring.service_names.scheduler, monitoring.tracing)
-    ctx = RagContext(get_settings(), get_registry(), PgVectorStore())
+    ctx = RagContext(get_settings(), get_registry(), build_store(get_settings()))
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())

@@ -57,11 +57,11 @@ curl -s localhost:8000/rag/search -H "Authorization: Bearer $TOKEN" -H 'Content-
   -d '{"query": "where do penguins live", "embedding": "openai-small", "chunking": "recursive", "top_k": 3}'
 ```
 
-Optional fields: `embedding`, `chunking` (which index to search), `corpus_ids` (limit the shared corpora; your own documents are always included, `[]` means no shared corpora) and `top_k` (1 to 50, default from `rag.yaml`). Hits below `retrieval.min_score` are dropped. Each hit has `filename`, `chunk_index`, `text`, `score` (cosine similarity) and the names of the embedding model and strategy.
+Optional fields: `embedding`, `chunking` (which index to search), `mode` (`dense`, `lexical` or `hybrid`; the configured mode when omitted, see [Search modes](../rag.md#search-modes)), `corpus_ids` (limit the shared corpora; your own documents are always included, `[]` means no shared corpora) and `top_k` (1 to 50, default from `rag.yaml`). Hits below `retrieval.min_score` are dropped. Each hit has `filename`, `chunk_index`, `text`, `score` (cosine similarity for `dense`, a text rank for `lexical`, the fusion score for `hybrid`), `matched_by` (which rankings returned it) and the names of the embedding model and strategy. The response also names the `mode` used. `GET /rag/options` lists `retrieval_modes` and `default_retrieval_mode`.
 
 ## Chat with documents
 
-`POST /chat` takes `use_rag`, `embedding`, `chunking` and `corpus_ids` with the same meaning; the response and the streaming `done` event gain `citations`. `GET /conversations/{id}` returns `citations` on each assistant message, limited to passages you can still read.
+`POST /chat` takes `use_rag`, `embedding`, `chunking`, `retrieval_mode` (same values as `mode` above) and `corpus_ids` with the same meaning; the response and the streaming `done` event gain `citations`. `GET /conversations/{id}` returns `citations` on each assistant message, limited to passages you can still read.
 
 ## Status codes
 

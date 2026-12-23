@@ -78,6 +78,8 @@ class Chunk(Base):
     embedding_provider: Mapped[str] = mapped_column(String(100))
     embedding_model: Mapped[str] = mapped_column(String(200))
     embedding_dimensions: Mapped[int] = mapped_column(Integer)
+    # Text put in front of every passage before it was embedded ("" for most models).
+    embedding_document_prefix: Mapped[str] = mapped_column(Text, default="", server_default="")
     # How the text was split.
     chunking_name: Mapped[str] = mapped_column(String(100))
     chunking_method: Mapped[str] = mapped_column(String(50))

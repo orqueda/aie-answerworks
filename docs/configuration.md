@@ -6,7 +6,7 @@ Non-secret settings live in YAML under `config/`; secrets live in `.env`. Everyt
 |---|---|
 | `config/providers.yaml` | Providers and their models, optional prices (USD per 1M tokens), request timeouts and retries, the default provider and model |
 | `config/app.yaml` | App name and environment, CORS origins, token lifetimes, how many past messages chat sends, the upload limit |
-| `config/rag.yaml` | Named embedding models and splitting strategies with defaults, `top_k` and `min_score`, the vector store and accepted file types |
+| `config/rag.yaml` | Named embedding models and splitting strategies with defaults, `top_k`, `min_score`, the search mode and fusion settings, the vector store and accepted file types |
 | `config/monitoring.yaml` | Optional. Whether spans are exported over OTLP, where to, how much to sample, and the service names. Without the file tracing is off |
 | `config/corpora.yaml` | Shared corpora filled from a folder or a list of web addresses with `make ingest`, optionally refreshed on a schedule |
 
@@ -27,6 +27,7 @@ Non-secret settings live in YAML under `config/`; secrets live in `.env`. Everyt
 | `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | Compose `monitoring` profile | Grafana's own administrator login (default password `admin`: change it) |
 | `VLLM_METRICS_TARGET`, `GPU_EXPORTER_TARGET` | Compose `monitoring` profile | Where Prometheus scrapes the model server and the host GPU exporter (`host:port`) |
 | `GRAFANA_PORT`, `PROMETHEUS_PORT`, `OTLP_PORT`, `OTLP_GRPC_PORT`, `PROMETHEUS_RETENTION` | Compose `monitoring` profile | Host ports (all on 127.0.0.1) and metric retention (default `15d`) |
+| `MILVUS_URI`, `MILVUS_TOKEN` | API, scheduler, `milvus_sync` | Address of the Milvus server (default `http://localhost:19530`) and an optional token. Used only when `vector_store.type` is `milvus` in `rag.yaml` |
 | `LOG_LEVEL` | API, scheduler | Application log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). Empty uses the default |
 | `ANSWERWORKS_CONFIG_DIR` | API | Use another config directory |
 | `API_BASE_URL` | Web app | Where the API is (default `http://127.0.0.1:8000`) |

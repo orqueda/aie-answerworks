@@ -1,3 +1,5 @@
+from typing import Any
+
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
 
@@ -13,3 +15,15 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+# Indexes made by a migration that the models cannot describe (an expression index that exists
+# only on PostgreSQL). Autogenerate and the drift test skip them.
+MIGRATION_ONLY_INDEXES = frozenset({"ix_chunks_text_search"})
+
+
+def include_object(
+    object_: Any, name: str | None, type_: str, reflected: bool, compare_to: Any
+) -> bool:
+    """Alembic filter: leave out the objects in `MIGRATION_ONLY_INDEXES`."""
+    return not (type_ == "index" and name in MIGRATION_ONLY_INDEXES)

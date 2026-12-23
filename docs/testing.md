@@ -22,6 +22,15 @@ make db-up
 TEST_POSTGRES_URL=postgresql+psycopg://answerworks:answerworks@localhost:5432/scratch make test-api
 ```
 
+## Milvus tests
+
+The vector store contract (`api/tests/unit/test_vector_store_contract.py`: ranking, keyword search, deleting, the access rule, random grants and revocations) runs against the PostgreSQL store, against the Milvus store with an in-memory client, and, when `TEST_MILVUS_URI` is set, against a real Milvus server. The real-server tests create and drop collections whose names start with `awtest`, so use a server you do not mind them touching.
+
+```bash
+docker compose --profile milvus up -d milvus
+TEST_MILVUS_URI=http://localhost:19530 make test-api
+```
+
 ## End-to-end test
 
 `tests_e2e/test_full_flow.py` checks liveness and readiness, signs in, reads the admin status, creates a user (who must change the temporary password), uploads a document, chats with documents on, reads the conversation back with its sources checks that another user cannot see any of it and that the run shows up in the provider counters. It needs no keys: `tests_e2e/config` holds a config with only the fake provider and fake embedding models.

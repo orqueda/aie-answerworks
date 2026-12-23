@@ -1,6 +1,6 @@
 # Tutorials
 
-Step-by-step walk-throughs you can run with a terminal. They use the keyless fake provider unless a tutorial says otherwise, and none of them edits tracked files.
+Step-by-step walk-throughs you can run with a terminal. They use the keyless fake provider unless a tutorial says otherwise (the hybrid search one uses a local model through Ollama), and none of them edits tracked files.
 
 | Tutorial | You will |
 |---|---|
@@ -8,6 +8,7 @@ Step-by-step walk-throughs you can run with a terminal. They use the keyless fak
 | [Saved conversations (API)](conversations-api.md) | Chat, stream, switch models and see that conversations are private |
 | [The web app](web-app.md) | Use Chat, Conversations, Ask and the admin pages |
 | [Your documents (RAG)](documents-rag.md) | Upload, index two ways, compare retrieval, share a corpus and refresh it on a schedule |
+| [Hybrid search](hybrid-search.md) | Index a sample document set, search it by meaning, by keywords and both, compare the modes with a local model and try Milvus for BM25 |
 | [Observability](observability.md) | Follow a request by id, read metrics and traces, give someone monitor access, open the dashboards |
 
 The Quickstart and the Docker Compose steps are in the [README](https://github.com/orqueda/aie-answerworks#quickstart) and [deployment](../deployment.md).

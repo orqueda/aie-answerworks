@@ -4,6 +4,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator
 
+from app.core.settings import RetrievalMode
 from app.db.models import DocumentStatus
 
 
@@ -20,6 +21,7 @@ class IndexInfo(BaseModel):
     embedding_provider: str
     embedding_model: str
     embedding_dimensions: int
+    embedding_document_prefix: str = ""
     chunking_name: str
     chunking_method: str
     chunk_size: int
@@ -49,6 +51,7 @@ class ChunkOut(BaseModel):
     embedding_provider: str
     embedding_model: str
     embedding_dimensions: int
+    embedding_document_prefix: str = ""
     chunking_name: str
     chunking_method: str
     chunk_size: int
@@ -72,15 +75,17 @@ class Citation(BaseModel):
     filename: str
     chunk_index: int
     text: str
-    score: float | None  # cosine similarity; null when shown from history
+    score: float | None  # null when shown from history; the scale depends on the retrieval mode
     embedding_name: str
     chunking_name: str
+    matched_by: list[str] = []  # "dense" and/or "lexical": which rankings returned the passage
 
 
 class SearchRequest(IndexRequest):
     query: StrictStr = Field(min_length=1, max_length=2000)
     corpus_ids: list[uuid.UUID] | None = None
     top_k: StrictInt | None = Field(default=None, ge=1, le=50)
+    mode: RetrievalMode | None = None  # dense, lexical or hybrid; omitted = the configured mode
 
     @field_validator("query", mode="before")
     @classmethod
@@ -91,6 +96,7 @@ class SearchRequest(IndexRequest):
 class SearchResponse(BaseModel):
     embedding_name: str
     chunking_name: str
+    mode: RetrievalMode
     hits: list[Citation]
 
 
@@ -114,6 +120,8 @@ class RagOptions(BaseModel):
     chunking_strategies: list[ChunkingOption]
     default_embedding: str
     default_chunking: str
+    retrieval_modes: list[RetrievalMode]
+    default_retrieval_mode: RetrievalMode
     top_k: int
     supported_formats: list[str]
     max_upload_mb: int

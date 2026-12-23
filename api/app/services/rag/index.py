@@ -5,7 +5,7 @@ model that made it and the splitter that cut its text. Retrieval only compares v
 same description, which keeps vectors from different models (and different sizes) apart.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Any
 
 from app.core.settings import ChunkingConfig, RagConfig
@@ -18,14 +18,22 @@ class IndexSpec:
     embedding_provider: str
     embedding_model: str
     embedding_dimensions: int
+    embedding_document_prefix: str
     chunking_name: str
     chunking_method: str
     chunk_size: int
     chunk_overlap: int
+    embedding_query_prefix: str = ""  # used when embedding questions; not stored on chunks
+
+    @classmethod
+    def from_chunk(cls, chunk: Any) -> "IndexSpec":
+        """The index a stored chunk belongs to (its query prefix is not stored, so it is empty)."""
+        names = [f.name for f in fields(cls) if f.name != "embedding_query_prefix"]
+        return cls(**{name: getattr(chunk, name) for name in names})
 
     def chunk_fields(self) -> dict[str, Any]:
         """The metadata stored on every chunk."""
-        return dict(vars(self))
+        return {k: v for k, v in vars(self).items() if k != "embedding_query_prefix"}
 
     def match_fields(self) -> dict[str, Any]:
         """What must be equal for two chunks to be comparable. Names are labels and may change."""
@@ -58,6 +66,8 @@ def resolve_spec(rag: RagConfig, embedding: str | None, chunking: str | None) ->
         embedding_provider=model.provider,
         embedding_model=model.model,
         embedding_dimensions=model.dimensions,
+        embedding_document_prefix=model.document_prefix,
+        embedding_query_prefix=model.query_prefix,
         chunking_name=chunking_name,
         chunking_method=strategy.method,
         chunk_size=strategy.size,

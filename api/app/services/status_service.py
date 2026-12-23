@@ -26,6 +26,7 @@ from app.schemas.status import (
     SystemStatus,
 )
 from app.services.llm.registry import ProviderRegistry
+from app.services.rag.vector_store.factory import build_store
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +107,8 @@ def _readiness(db: DatabaseStatus, settings: Settings, registry: ProviderRegistr
     }
     if db.pgvector is not None:  # pragma: no cover (PostgreSQL only; see test_pgvector_store)
         checks["pgvector"] = "ok" if db.pgvector else "unavailable"
+    if settings.rag.vector_store.type == "milvus":
+        checks["vector_store"] = "ok" if build_store(settings).health_check() else "unavailable"
     ready = all(value == "ok" for value in checks.values())
     return Readiness(status="ok" if ready else "degraded", checks=checks)
 

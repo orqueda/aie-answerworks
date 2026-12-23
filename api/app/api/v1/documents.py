@@ -106,8 +106,8 @@ def index_document(
 
 
 @router.delete("/{document_id}", status_code=204)
-def delete_document(document_id: uuid.UUID, db: Db, user: CurrentUser) -> None:
+def delete_document(document_id: uuid.UUID, db: Db, user: CurrentUser, ctx: Context) -> None:
     try:
-        document_service.delete(db, user, document_id)
+        document_service.delete(db, user, document_id, ctx.store)
     except RagError as exc:
         raise http_error(exc) from exc

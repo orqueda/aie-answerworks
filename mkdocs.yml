@@ -16,6 +16,7 @@ nav:
       - Saved conversations (API): tutorials/conversations-api.md
       - The web app: tutorials/web-app.md
       - Your documents (RAG): tutorials/documents-rag.md
+      - Hybrid search: tutorials/hybrid-search.md
       - Observability walk-through: tutorials/observability.md
   - API:
       - Overview: api/overview.md

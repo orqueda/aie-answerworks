@@ -29,7 +29,18 @@ class Embedder:
         self.spec = spec
         self.request = request
 
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        """Vectors for passages to store: the model's document prefix goes in front of each."""
+        prefix = self.spec.embedding_document_prefix
+        return self.embed([prefix + text for text in texts])
+
+    def embed_queries(self, texts: list[str]) -> list[list[float]]:
+        """Vectors for questions: the model's query prefix goes in front of each."""
+        prefix = self.spec.embedding_query_prefix
+        return self.embed([prefix + text for text in texts])
+
     def embed(self, texts: list[str]) -> list[list[float]]:
+        """Vectors for the texts exactly as given."""
         vectors: list[list[float]] = []
         for start in range(0, len(texts), BATCH_SIZE):
             vectors.extend(self._embed_batch(texts[start : start + BATCH_SIZE]))

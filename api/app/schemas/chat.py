@@ -11,6 +11,7 @@ from pydantic import (
     field_validator,
 )
 
+from app.core.settings import RetrievalMode
 from app.db.models import MessageRole
 from app.schemas.rag import Citation
 
@@ -36,6 +37,8 @@ class ChatRequest(BaseModel):
     # Embedding model and splitter whose index is searched; omitted -> the configured defaults.
     embedding: StrictStr | None = None
     chunking: StrictStr | None = None
+    # dense, lexical or hybrid search of that index; omitted -> the configured mode.
+    retrieval_mode: RetrievalMode | None = None
     # Your own unique id for this request (e.g. a UUID). It makes a resend safe: a request that
     # was already saved returns the stored answer, and GET /chat/requests/{key} says if it was.
     request_key: StrictStr | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,64}$")

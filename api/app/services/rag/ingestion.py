@@ -27,7 +27,7 @@ def index_document(
     Chunks made with other embedding models or splitters are left alone. Returns the chunk count.
     """
     texts = split_text(document.text, spec.chunking)
-    vectors = embedder.embed(texts)
+    vectors = embedder.embed_documents(texts)
     store.delete(db, document.id, spec)
     store.add(db, document.id, spec, texts, vectors)
     db.commit()
@@ -66,6 +66,7 @@ def ingest_file(
     except Exception:
         db.rollback()
         if existing is None:
+            store.purge_document(document.id)
             document_repo.delete(db, document)
         raise
     return document

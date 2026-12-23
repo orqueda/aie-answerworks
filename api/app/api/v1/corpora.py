@@ -55,10 +55,10 @@ def update_corpus(corpus_id: uuid.UUID, body: CorpusUpdate, db: Db, admin: Admin
 
 
 @router.delete("/{corpus_id}", status_code=204)
-def delete_corpus(corpus_id: uuid.UUID, db: Db, admin: Admin) -> None:
+def delete_corpus(corpus_id: uuid.UUID, db: Db, admin: Admin, ctx: Context) -> None:
     """Delete the corpus with its documents and chunks."""
     try:
-        corpus_service.delete(db, corpus_id)
+        corpus_service.delete(db, corpus_id, ctx.store)
     except RagError as exc:
         raise http_error(exc) from exc
 

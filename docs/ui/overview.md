@@ -24,7 +24,7 @@ The UI is a Streamlit app that talks to the API over HTTP only. It never touches
 
 ## Chat with documents
 
-The Chat sidebar has an **Answer from my documents** switch. When it is on, **Retrieval settings** let you pick the embedding model, the splitting strategy and which shared corpora to search. Answers then show a **Sources** section: each passage with its file, similarity and the index (embedding model and strategy) it came from. Sources are kept when you reopen the conversation, as long as you can still read those documents. See [RAG](../rag.md).
+The Chat sidebar has an **Answer from my documents** switch. When it is on, **Retrieval settings** let you pick the embedding model, the splitting strategy, the search mode (meaning, keywords or both) and which shared corpora to search. Answers then show a **Sources** section: each passage with its file, score, which rankings found it and the index (embedding model and strategy) it came from. Sources are kept when you reopen the conversation, as long as you can still read those documents. See [RAG](../rag.md).
 
 ## Chat and Ask: why both
 

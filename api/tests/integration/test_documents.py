@@ -21,6 +21,7 @@ class TestUpload(RagTestCase):
                 "embedding_provider": "fake",
                 "embedding_model": "fake-embed-a",
                 "embedding_dimensions": 256,
+                "embedding_document_prefix": "",
                 "chunking_name": "small",
                 "chunking_method": "recursive",
                 "chunk_size": 60,

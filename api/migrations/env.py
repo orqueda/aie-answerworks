@@ -4,7 +4,7 @@ from alembic import context
 
 import app.db.models  # noqa: F401  (registers tables on Base.metadata)
 from app.core.settings import get_settings
-from app.db.base import Base
+from app.db.base import Base, include_object
 from app.db.session import create_db_engine
 
 config = context.config
@@ -25,6 +25,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -37,6 +38,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
+            include_object=include_object,
             render_as_batch=connection.dialect.name == "sqlite",
         )
         with context.begin_transaction():

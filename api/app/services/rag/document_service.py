@@ -17,6 +17,7 @@ from app.services.rag.context import RagContext
 from app.services.rag.errors import RagError
 from app.services.rag.parsers import ParseError
 from app.services.rag.retriever import accessible_corpus_ids, eligible_documents
+from app.services.rag.vector_store.base import VectorStore
 
 NOT_FOUND = "Document not found."
 
@@ -135,8 +136,10 @@ def reindex(
     return document
 
 
-def delete(db: Session, user: User, document_id: uuid.UUID) -> None:
-    document_repo.delete(db, get(db, user, document_id, manage=True))
+def delete(db: Session, user: User, document_id: uuid.UUID, store: VectorStore) -> None:
+    document = get(db, user, document_id, manage=True)
+    store.delete(db, document.id)  # the store drops what it keeps outside the chunks table
+    document_repo.delete(db, document)
 
 
 def chunks(db: Session, user: User, document_id: uuid.UUID, limit: int, offset: int) -> list[Chunk]:

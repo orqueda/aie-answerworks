@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-Streamlit web app  --HTTP, JWT-->  FastAPI API  -->  PostgreSQL (+ pgvector)
+Streamlit web app  --HTTP, JWT-->  FastAPI API  -->  PostgreSQL (+ pgvector)  [optional: Milvus as a search index]
                                         |
                                         +--> providers: Anthropic | OpenAI | local (OpenAI-compatible) | fake
                                         +--> RAG: source -> parse -> split -> embed -> store -> retrieve

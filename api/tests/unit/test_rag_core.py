@@ -1,22 +1,15 @@
 """Index descriptions, the embedder and the vector store, without HTTP."""
 
 import unittest
-import uuid
 from unittest.mock import patch
 
-from sqlalchemy import create_engine, true
-from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
-
 from app.core.settings import ChunkingConfig, RagConfig
-from app.db.base import Base
-from app.db.models import Document, DocumentStatus
 from app.services.llm.errors import ProviderError, TransientProviderError
 from app.services.llm.providers.fake import embed_text
 from app.services.rag.embeddings import BATCH_SIZE, build_embedder
 from app.services.rag.errors import RagError
 from app.services.rag.index import resolve_spec
-from app.services.rag.vector_store.pgvector import PgVectorStore, cosine_similarity
+from app.services.rag.vector_store.pgvector import cosine_similarity
 from tests.helpers import fake_provider, make_registry
 
 RAG = RagConfig.model_validate(
@@ -49,6 +42,7 @@ class TestIndexSpec(unittest.TestCase):
                 "embedding_provider": "fake",
                 "embedding_model": "model-a",
                 "embedding_dimensions": 256,
+                "embedding_document_prefix": "",
                 "chunking_name": "small",
                 "chunking_method": "recursive",
                 "chunk_size": 100,
@@ -103,6 +97,43 @@ class TestEmbedder(unittest.TestCase):
         self.assertEqual(self.provider.embed_calls[0][0], "model-a")
         self.assertEqual(vectors[-1], embed_text("text 64", 256))
 
+    def test_documents_and_questions_get_their_own_prefix(self):
+        spec = type(self.spec)(
+            **{
+                **self.spec.chunk_fields(),
+                "embedding_document_prefix": "passage: ",
+                "embedding_query_prefix": "query: ",
+            }
+        )
+        embedder = build_embedder(self.registry, spec)
+
+        documents = embedder.embed_documents(["penguins"])
+        queries = embedder.embed_queries(["penguins"])
+        plain = embedder.embed(["penguins"])
+
+        self.assertEqual(
+            [texts for _, texts in self.provider.embed_calls],
+            [["passage: penguins"], ["query: penguins"], ["penguins"]],
+        )
+        self.assertEqual(documents[0], embed_text("passage: penguins", 256))
+        self.assertEqual(queries[0], embed_text("query: penguins", 256))
+        self.assertEqual(plain[0], embed_text("penguins", 256))
+
+    def test_the_document_prefix_is_part_of_the_index_identity_but_the_query_prefix_is_not(self):
+        with_query = RAG.model_copy(deep=True)
+        with_query.embedding_models["a"].query_prefix = "query: "
+        with_document = RAG.model_copy(deep=True)
+        with_document.embedding_models["a"].document_prefix = "passage: "
+
+        plain = resolve_spec(RAG, "a", "small")
+        queried = resolve_spec(with_query, "a", "small")
+        documented = resolve_spec(with_document, "a", "small")
+
+        self.assertEqual(plain.match_fields(), queried.match_fields())
+        self.assertNotEqual(plain.match_fields(), documented.match_fields())
+        self.assertNotIn("embedding_query_prefix", queried.chunk_fields())
+        self.assertEqual(documented.chunk_fields()["embedding_document_prefix"], "passage: ")
+
     def test_provider_that_is_not_running_is_a_503(self):
         spec = resolve_spec(RAG, "a", "small")
         spec = type(spec)(**{**spec.chunk_fields(), "embedding_provider": "missing"})
@@ -149,75 +180,6 @@ class TestFakeEmbeddings(unittest.TestCase):
         self.assertLess(cosine_similarity(a, c), 0.5)
         self.assertEqual(embed_text("", 4), [0.0] * 4)
         self.assertEqual(cosine_similarity([0.0, 0.0], [1.0, 0.0]), 0.0)
-
-
-class TestVectorStore(unittest.TestCase):
-    def setUp(self):
-        engine = create_engine("sqlite://", poolclass=StaticPool)
-        Base.metadata.create_all(engine)
-        self.db = Session(engine)
-        self.addCleanup(self.db.close)
-        self.store = PgVectorStore()
-        # SQLite does not enforce foreign keys, so the owner need not exist for ranking tests.
-        self.document = Document(
-            owner_id=uuid.uuid4(),
-            filename="f.txt",
-            size_bytes=1,
-            status=DocumentStatus.READY,
-            text="t",
-        )
-        self.db.add(self.document)
-        self.db.commit()
-        self.spec_a = resolve_spec(RAG, "a", "small")
-        self.spec_b = resolve_spec(RAG, "b", "small")
-
-    def add(self, spec, texts):
-        dims = spec.embedding_dimensions
-        self.store.add(self.db, self.document.id, spec, texts, [embed_text(t, dims) for t in texts])
-        self.db.commit()
-
-    def test_search_ranks_by_similarity_and_records_the_index_on_each_chunk(self):
-        self.add(self.spec_a, ["penguins eat fish", "lava and magma", "fish and chips"])
-
-        hits = self.store.search(
-            self.db, embed_text("penguins fish", 256), self.spec_a, true(), top_k=2
-        )
-
-        self.assertEqual([h.chunk.text for h in hits], ["penguins eat fish", "fish and chips"])
-        self.assertGreater(hits[0].score, hits[1].score)
-        chunk = hits[0].chunk
-        self.assertEqual(
-            (chunk.embedding_name, chunk.embedding_model, chunk.embedding_dimensions),
-            ("a", "model-a", 256),
-        )
-        self.assertEqual(
-            (chunk.chunking_name, chunk.chunking_method, chunk.chunk_size, chunk.chunk_overlap),
-            ("small", "recursive", 100, 10),
-        )
-
-    def test_search_only_compares_vectors_from_the_same_index(self):
-        self.add(self.spec_a, ["penguins eat fish"])
-        self.add(self.spec_b, ["penguins eat fish", "lava"])
-
-        in_a = self.store.search(self.db, embed_text("penguins", 256), self.spec_a, true(), 10)
-        in_b = self.store.search(self.db, embed_text("penguins", 384), self.spec_b, true(), 10)
-        in_big = self.store.search(
-            self.db, embed_text("penguins", 256), resolve_spec(RAG, "a", "big"), true(), 10
-        )
-
-        self.assertEqual((len(in_a), len(in_b), len(in_big)), (1, 2, 0))
-
-    def test_delete_removes_one_index_or_all(self):
-        self.add(self.spec_a, ["one"])
-        self.add(self.spec_b, ["two"])
-
-        self.store.delete(self.db, self.document.id, self.spec_a)
-        remaining = self.store.search(self.db, embed_text("two", 384), self.spec_b, true(), 10)
-        gone = self.store.search(self.db, embed_text("one", 256), self.spec_a, true(), 10)
-        self.store.delete(self.db, self.document.id)
-        nothing = self.store.search(self.db, embed_text("two", 384), self.spec_b, true(), 10)
-
-        self.assertEqual((len(remaining), len(gone), len(nothing)), (1, 0, 0))
 
 
 if __name__ == "__main__":

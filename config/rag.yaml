@@ -5,6 +5,9 @@
 # provider must be defined in providers.yaml and be able to embed (openai, openai_compatible, fake).
 # dimensions is the vector length the model returns (for OpenAI text-embedding-3 models it is
 # also requested from the API).
+# query_prefix and document_prefix (optional) are put in front of questions and of passages before
+# they are embedded, for models trained that way. The document prefix is stored with each chunk as
+# part of the index identity: changing it means indexing the documents again.
 embedding_models:
   openai-small:
     provider: openai
@@ -18,6 +21,8 @@ embedding_models:
     provider: local
     model: nomic-embed-text
     dimensions: 768
+    query_prefix: "search_query: "
+    document_prefix: "search_document: "
 default_embedding: openai-small
 
 # method: fixed (sliding window), recursive (paragraph, line, sentence, word), paragraph, sentence.
@@ -41,10 +46,26 @@ chunking_strategies:
     overlap: 200
 default_chunking: recursive
 
+# mode: dense (embedding similarity), lexical (words of the question) or hybrid (both rankings
+# merged by reciprocal rank fusion). Chat and /rag/search can override it per request.
+# candidates: how many passages each ranking contributes before they are merged.
+# min_score is a cosine threshold for the dense ranking.
 retrieval:
   top_k: 5
   min_score: 0.0
+  mode: dense
+  candidates: 20
+  fusion:
+    method: rrf
+    rrf_k: 60
+    dense_weight: 1.0
+    lexical_weight: 1.0
+  text_search_config: english   # PostgreSQL text search configuration (the index uses english)
 
+# pgvector keeps vectors and chunks in PostgreSQL. milvus keeps an index in a Milvus server (address
+# in MILVUS_URI, see docs/rag.md): PostgreSQL still holds every chunk, so the index can be rebuilt
+# with `python -m scripts.milvus_sync`. Keyword ranking then uses BM25 instead of PostgreSQL text
+# search. collection_prefix names the collections; analyzer picks how Milvus splits words.
 vector_store:
   type: pgvector
 

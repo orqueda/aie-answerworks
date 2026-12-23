@@ -42,6 +42,8 @@ def options(user: Annotated[User, Depends(active_user)], ctx: Context) -> RagOpt
         ],
         default_embedding=rag.default_embedding,
         default_chunking=rag.default_chunking,
+        retrieval_modes=["dense", "lexical", "hybrid"],
+        default_retrieval_mode=rag.retrieval.mode,
         top_k=rag.retrieval.top_k,
         supported_formats=rag.supported_formats,
         max_upload_mb=ctx.settings.app.limits.max_upload_mb,

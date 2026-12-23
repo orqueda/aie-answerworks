@@ -16,6 +16,13 @@ from app.state import auth
 
 SNIPPET = 300
 
+MODE_LABELS = {
+    "dense": "Meaning (dense)",
+    "lexical": "Keywords (lexical)",
+    "hybrid": "Both (hybrid)",
+}
+FOUND_BY = {"dense": "meaning", "lexical": "keywords"}
+
 
 def load_options() -> RagOptions | None:
     """The embedding models and splitters, or None when the API cannot provide them."""
@@ -75,12 +82,16 @@ def render_sources(citations: list[Citation]) -> None:
         return
     with st.expander(f"Sources ({len(citations)})"):
         for number, c in enumerate(citations, 1):
-            score = f" · similarity {c.score:.2f}" if c.score is not None else ""
+            label = "similarity" if c.matched_by in ([], ["dense"]) else "score"
+            score = f" · {label} {c.score:.2f}" if c.score is not None else ""
             st.markdown(f"**[{number}] {c.filename}**{score}")
             text = c.text if len(c.text) <= SNIPPET else c.text[:SNIPPET].rstrip() + "…"
             st.caption(text)
             if c.embedding_name:
-                st.caption(f"indexed with {c.embedding_name} · {c.chunking_name}")
+                caption = f"indexed with {c.embedding_name} · {c.chunking_name}"
+                if c.matched_by not in ([], ["dense"]):
+                    caption += " · found by " + " + ".join(FOUND_BY.get(m, m) for m in c.matched_by)
+                st.caption(caption)
 
 
 def render_rag_controls() -> RagChoice | None:
@@ -100,6 +111,18 @@ def render_rag_controls() -> RagChoice | None:
             return None
         with st.expander("Retrieval settings", expanded=False):
             model, strategy = pick_index(options, "chat")
+            modes = options.retrieval_modes
+            mode = st.selectbox(
+                "Search mode",
+                modes,
+                index=modes.index(options.default_retrieval_mode)
+                if options.default_retrieval_mode in modes
+                else 0,
+                format_func=lambda m: MODE_LABELS.get(m, m),
+                key="chat-mode",
+                help="Meaning compares embeddings, keywords match the words of the question "
+                "(good for names and codes), both merges the two rankings.",
+            )
             try:
                 readable = auth.call_authenticated(api_client.list_corpora)
             except RuntimeError:
@@ -116,5 +139,6 @@ def render_rag_controls() -> RagChoice | None:
         return RagChoice(
             embedding=model.name,
             chunking=strategy.name,
+            retrieval_mode=mode,
             corpus_ids=None if len(chosen) == len(readable) else chosen,
         )

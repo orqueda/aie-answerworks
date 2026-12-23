@@ -30,6 +30,7 @@ The web app shows `/admin/status` on **Admin · System**, and a summary of it, w
 | `auth` | `JWT_SECRET` is not set, so nobody can sign in |
 | `providers` | No model provider loaded (every key missing) |
 | `pgvector` | PostgreSQL without the `vector` extension (shown only on PostgreSQL) |
+| `vector_store` | The Milvus server does not answer (shown only when `vector_store.type` is `milvus`) |
 
 The response contains no hostnames, paths or error text, because the route is open.
 
@@ -68,12 +69,12 @@ scrape_configs:
 | `answerworks_provider_calls_total{provider,operation,outcome}` | counter | Calls since start, `ok` or `error` |
 | `answerworks_requests_total{status}` | counter | Responses by class |
 | `answerworks_request_duration_seconds{route,status}` | histogram | Time until the response starts, by route template (`/conversations/{conversation_id}`, never a concrete URL; `unmatched` for unknown paths) and status class. A streamed chat counts until its first byte; use the time to first token for the wait |
-| `answerworks_stage_duration_seconds{stage}` | histogram | Time in each step of a request: `chat.prepare`, `rag.retrieve`, `embed.query`, `embed.batch`, `vector.search`, `llm.complete`, `chat.persist` |
+| `answerworks_stage_duration_seconds{stage}` | histogram | Time in each step of a request: `chat.prepare`, `rag.retrieve`, `embed.query`, `embed.batch`, `vector.search`, `text.search`, `rag.fuse`, `llm.complete`, `chat.persist` |
 | `answerworks_provider_call_duration_seconds{provider,operation,outcome}` | histogram | Each model or embedding call (`complete`, `stream`, `embed`), including streamed ones |
 | `answerworks_time_to_first_token_seconds{provider,model}` | histogram | From the model call to the first streamed token |
 | `answerworks_tokens_total{provider,model,direction}` | counter | Tokens sent (`input`) and received (`output`) |
 | `answerworks_requests_in_flight` | gauge | Requests being answered (a scrape counts itself) |
-| `answerworks_readiness_check{check}` | gauge | 1 when a readiness check passes: `database`, `migrations`, `auth`, `providers` (and `pgvector` on PostgreSQL) |
+| `answerworks_readiness_check{check}` | gauge | 1 when a readiness check passes: `database`, `migrations`, `auth`, `providers` (and `pgvector` on PostgreSQL, `vector_store` with Milvus) |
 | `answerworks_rows{kind}` | gauge | Row counts |
 | `answerworks_corpus_last_ingested_timestamp_seconds{corpus}` | gauge | When a corpus was last ingested |
 | `answerworks_corpus_overdue{corpus}` | gauge | 1 when a scheduled corpus missed its refresh |
@@ -118,9 +119,11 @@ One chat request is one trace:
 |---|---|---|
 | `POST /chat` | The API's HTTP handling (one span per request, named after the route) | `http.route`, `http.response.status_code`, `answerworks.request_id` |
 | `chat.prepare` | Checking the conversation, choosing the model, retrieving passages, building the prompt | `answerworks.provider`, `answerworks.model`, `answerworks.use_rag`, `answerworks.citations` |
-| `rag.retrieve` | Retrieval for the question | `answerworks.embedding`, `answerworks.chunking`, `answerworks.top_k`, `answerworks.hits` |
+| `rag.retrieve` | Retrieval for the question | `answerworks.embedding`, `answerworks.chunking`, `answerworks.mode`, `answerworks.top_k`, `answerworks.hits` |
 | `embed.query` / `embed.batch` | Embedding the question (in a chat request it runs beside the history read, so it sits under `chat.prepare`, not under `rag.retrieve`); each call to the embedding provider | `answerworks.provider`, `answerworks.model`, `answerworks.texts` |
-| `vector.search` | Similarity search | `db.system`, `answerworks.top_k`, `answerworks.rows` |
+| `vector.search` | Similarity search (dense ranking) | `db.system`, `answerworks.top_k`, `answerworks.rows` |
+| `text.search` | Keyword search (lexical ranking; `lexical` and `hybrid` modes) | `db.system`, `answerworks.top_k`, `answerworks.rows` |
+| `rag.fuse` | Merging the dense and lexical rankings (`hybrid` mode) | `answerworks.dense`, `answerworks.lexical`, `answerworks.rows` |
 | `llm.complete` / `llm.stream` | The call to the model server | `answerworks.provider`, `answerworks.model`, `answerworks.tokens.input`, `answerworks.tokens.output`; for streams also `answerworks.time_to_first_token_ms` |
 | `chat.persist` | Storing the exchange | `answerworks.conversation_id` |
 | `db.query` | Each SQL statement (when exporting) | `db.operation.name`, `db.query.text` (placeholders, never values) |

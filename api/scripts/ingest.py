@@ -20,7 +20,7 @@ from app.services.llm.registry import get_registry
 from app.services.rag import corpus_service
 from app.services.rag.context import RagContext
 from app.services.rag.errors import RagError
-from app.services.rag.vector_store.pgvector import PgVectorStore
+from app.services.rag.vector_store.factory import build_store
 
 
 def run(
@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
 
     load_env()
     settings = get_settings()
-    ctx = RagContext(settings, get_registry(), PgVectorStore())
+    ctx = RagContext(settings, get_registry(), build_store(settings))
     names = [c.name for c in settings.corpora.corpora] if args.all else args.corpus
     with Session(get_engine()) as db:
         return run(db, ctx, names, args.embedding, args.chunking)
