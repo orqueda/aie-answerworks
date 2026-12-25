@@ -17,7 +17,7 @@ repos:
         pass_filenames: false
       - id: mypy-api
         name: mypy (api)
-        entry: bash -c 'cd api && uv run mypy app scripts'
+        entry: bash -c 'cd api && uv run mypy app scripts evals'
         language: system
         files: ^api/
         pass_filenames: false

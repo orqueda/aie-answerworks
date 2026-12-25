@@ -43,11 +43,11 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app*", "evals*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --cov=app --cov=scripts --cov-report=term-missing"
+addopts = "-ra --cov=app --cov=scripts --cov=evals --cov-report=term-missing"
 asyncio_mode = "auto"
 
 [tool.coverage.report]

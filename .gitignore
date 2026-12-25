@@ -223,3 +223,5 @@ __marimo__/
 .internal/
 CLAUDE.local.md
 prompts.md
+# Evaluation output (reports and search caches)
+eval-reports/

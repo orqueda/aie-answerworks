@@ -1,4 +1,4 @@
-.PHONY: create-admin db-up db-down db-logs db-destroy install install-api install-ui run-api run-ui test test-api test-ui lint format migrate ingest openapi test-e2e test-alerts clean
+.PHONY: create-admin db-up db-down db-logs db-destroy install install-api install-ui run-api run-ui test test-api test-ui lint format migrate ingest openapi test-e2e test-alerts eval clean
 
 API_DIR := api
 UI_DIR  := ui
@@ -53,6 +53,12 @@ create-admin:
 # Ingest shared corpora, for example: make ingest ARGS="--corpus company-handbook"
 ingest:
 	cd $(API_DIR) && uv run python -m scripts.ingest $(ARGS)
+
+# Manual retrieval evaluation against a running API (see docs/evaluation.md). Needs EVAL_EMAIL and
+# EVAL_PASSWORD of an administrator, a dataset folder and a variant file; it is not part of `make test`.
+#   make eval DATASET=../datasets/demo VARIANT=evals/variants/dense.yaml ARGS="--limit 5"
+eval:
+	cd $(API_DIR) && uv run python -m evals run --dataset $(DATASET) --variant $(VARIANT) $(ARGS)
 
 # Rewrite docs/openapi.json after an intended API change (a contract test compares against it).
 openapi:

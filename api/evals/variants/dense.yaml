@@ -1,0 +1,4 @@
+# The pipeline as configured today: dense search, default embedding model and chunking.
+name: dense
+mode: dense
+top_k: 10

@@ -25,6 +25,7 @@ nav:
       - Conversations and chat: api/conversations.md
       - Documents, corpora and retrieval: api/documents.md
   - RAG: rag.md
+  - Retrieval evaluation: evaluation.md
   - UI:
       - Overview: ui/overview.md
       - Components: ui/components.md

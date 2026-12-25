@@ -1,0 +1,3 @@
+name: hybrid
+mode: hybrid
+top_k: 10
